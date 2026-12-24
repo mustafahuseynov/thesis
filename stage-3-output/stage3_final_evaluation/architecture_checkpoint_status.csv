@@ -1,5 +1,0 @@
-architecture,label,conditions_found,complete,missing_conditions,checkpoint_load_valid,load_error
-dermoscopycnn,DermoscopyCNN,5,True,—,True,
-resnet50,ResNet50,5,True,—,True,
-efficientnet_b0,EfficientNet-B0,5,True,—,True,
-resnet50_supcon,ResNet50 + SupCon,0,False,"original, margin_0, margin_10, margin_25, margin_50",False,

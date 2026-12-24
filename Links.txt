@@ -1,0 +1,15 @@
+Pretrained models converge faster than from-scratch models. ImageNet initialization carries the representational load; fine-tuning on ~11.8k images typically reaches its validation optimum well before 25 epochs. The dermoscopy literature reports best epochs in the 5–10 range and convergence by 20–25.
+
+https://www.frontiersin.org/journals/medicine/articles/10.3389/fmed.2026.1841617/full#5
+
+===============
+
+Beyond the optimum, extra epochs are not neutral — they risk overfitting. The dermoscopic CNN study found pretrained models diverging after 30 epochs. A shorter ceiling is therefore a regularisation choice, not a compromise.
+
+https://pmc.ncbi.nlm.nih.gov/articles/PMC11871080/#5
+
+===============
+
+Patience 5 is a standard, defensible value. It is explicitly justified in transfer-learning medical-imaging work as allowing recovery from temporary validation fluctuations while preventing prolonged overfitting. It is also the value used for ResNet-50 in a 30-epoch medical-imaging configuration.
+
+https://www.nature.com/articles/s41598-026-55415-x?proof=t%252525C2%252525A0#3
