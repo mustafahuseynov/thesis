@@ -1,0 +1,2 @@
+Objective of my research:
+To investigate the imapct of lesion segmentation on the performance of convolutional neural networks for melanoma classification using dermoscopic images. The study aims to determine whether isolating the lesion region prior to classification improves model accuracy and robustness compared to models trained on full images.

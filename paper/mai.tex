@@ -1,204 +1,52 @@
-
-\documentclass[12pt,a4paper]{article}
-
-% Packages
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{amsmath}
-\usepackage{amssymb}
+\documentclass{article}
 \usepackage{graphicx}
-\usepackage{geometry}
 \usepackage{booktabs}
-\usepackage{array}
-\usepackage{caption}
+\usepackage{amsmath}
 
-\geometry{margin=2.5cm}
-\captionsetup{font=small,labelfont=bf,skip=6pt}
-
-% Document
-\title{A Two-Stage Deep Learning Pipeline for Dermoscopic Lesion Segmentation and Classification}
-\author{Your Name}
+\title{Placeholder Title}
+\author{Author Name}
 \date{\today}
 
 \begin{document}
-
 \maketitle
 
+\begin{abstract}
+Placeholder abstract text.
+\end{abstract}
+
 \section{Introduction}
+Placeholder introduction text.
 
-Skin cancer is one of the most common malignancies worldwide, and early detection is critical for improving patient outcomes. Dermoscopy provides a magnified, non-invasive view of skin lesions and is widely used in clinical practice, but visual interpretation remains challenging. Lesions vary considerably in shape, colour, texture, and size, while hair, illumination artifacts, and low-contrast boundaries can obscure diagnostically relevant cues. In addition, screening datasets contain far more benign cases than malignant ones, creating a strong class imbalance that can bias automated models toward the majority class.
+\section{Methods}
+Placeholder methods text.
 
-Deep learning has therefore been investigated as a tool to support dermatologists in lesion analysis. Many existing pipelines treat lesion segmentation and malignancy classification as separate tasks, or rely on ground-truth masks to isolate the lesion before classification. In clinical deployment, however, ground-truth masks are unavailable for new images, so the classification stage must operate on masks produced automatically by a segmentation model. How segmentation quality and the amount of surrounding context retained around a predicted lesion affect downstream classification remains an important design question.
-
-This paper studies a two-stage deep learning pipeline for dermoscopic image analysis. In the first stage, a U-Net model segments the lesion from the surrounding skin. In the second stage, the frozen segmentation model predicts a mask for each image, and the resulting lesion bounding box is used to construct cropped views with different margins. Four classifier families are compared under identical data splits and training conditions: a custom convolutional neural network trained from scratch, ImageNet-pretrained ResNet50, ImageNet-pretrained EfficientNet-B0, and a ResNet50 backbone pretrained with supervised contrastive learning (SupCon) before binary fine-tuning.
-
-The main contributions of this draft are as follows. First, we describe a reproducible preprocessing and stratified partitioning protocol for the IMA++ dermoscopy dataset. Second, we train a U-Net segmentation model and use its predicted masks, rather than ground-truth masks, to drive the classification stage. Third, we define a controlled $4 \times 5$ experiment matrix that combines four classifier architectures with five image-input conditions: the full image and four predicted-lesion crops with margins of 0\%, 10\%, 25\%, and 50\%. Finally, we adopt evaluation metrics that remain informative under the strongly imbalanced benign--malignant distribution.
-
-The remainder of the paper is organised as follows. Section~2 describes the dataset, segmentation model, classification architectures, and evaluation protocol. Section~3 presents the segmentation and classification results and discusses the effect of crop margin and model initialisation.
-
-\section{Methodology}
-
-\subsection{Dataset and Preprocessing}
-
-The experiments use the IMA++ dermoscopy dataset, which contains 14,967 images with associated metadata and lesion segmentation annotations. Images with missing or indeterminate malignancy labels were excluded, leaving 14,803 images: 13,376 benign (90.36\%) and 1,427 malignant (9.64\%). The full filtered IMA++ collection was retained, including images that overlap with ISIC 2018, so that the evaluation reflects the complete filtered dataset.
-
-For images with a single segmentation annotation, that annotation was used as the reference mask. When multiple annotations were available, the STAPLE consensus mask was selected. The dataset was divided into training, validation, and test partitions using stratified sampling with an 80:10:10 ratio and random seed 42. This preserves the benign--malignant ratio in every split (Table~\ref{tab:dataset}). All images were converted to RGB and resized to $256 \times 256$ pixels using bilinear interpolation. Masks were resized with nearest-neighbour interpolation and binarised at intensity 127, and image intensities were scaled to $[0,1]$.
-
-\begin{table}[htbp]
-\centering
-\small
-\caption{Class distribution across the stratified IMA++ partitions.}
-\label{tab:dataset}
-\begin{tabular}{lrrrr}
-\toprule
-Partition & Total & Benign & Malignant & Malignant (\%) \\
-\midrule
-Training   & 11,842 & 10,700 & 1,142 & 9.64 \\
-Validation &  1,480 &  1,338 &   142 & 9.59 \\
-Test       &  1,481 &  1,338 &   143 & 9.66 \\
-\midrule
-Total      & 14,803 & 13,376 & 1,427 & 9.64 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Stage 1: U-Net Segmentation}
-
-The segmentation network is a U-Net with four encoder blocks and a symmetric decoder. Each block applies two $3 \times 3$ convolutions, each followed by batch normalisation and a ReLU activation. The encoder channel widths are 64, 128, 256, and 512, with a 1024-channel bottleneck; downsampling uses $2 \times 2$ max pooling. The decoder upsamples feature maps with $2 \times 2$ transposed convolutions and concatenates the corresponding encoder features through skip connections. A final $1 \times 1$ convolution produces a single-channel lesion-mask logit map. The network has approximately 31.0 million trainable parameters.
-
-Training minimises a sum of binary cross-entropy with logits and a soft Dice loss,
-\[
-\mathcal{L} = \mathcal{L}_{\mathrm{BCE}} + \mathcal{L}_{\mathrm{Dice}}.
-\]
-The network was optimised with AdamW using a learning rate of $10^{-4}$ and weight decay of $10^{-5}$ for up to 50 epochs with a batch size of 4. Mixed-precision training was used on CUDA hardware. The learning rate was reduced by a factor of 0.5 after five epochs without validation-loss improvement, and the checkpoint with the lowest validation loss was retained. At inference, mask probabilities were thresholded at 0.5. The Dice score between a predicted mask $P$ and a reference mask $G$ is
-\[
-\mathrm{Dice}(P,G) = \frac{2|P \cap G| + \varepsilon}{|P| + |G| + \varepsilon},
-\]
-where $\varepsilon = 10^{-6}$.
-
-\subsection{Stage 2: Segmentation-Guided Classification}
-
-The trained U-Net was frozen and used to predict a binary mask for every image in the training, validation, and test partitions. Ground-truth segmentation masks were not used to construct classifier inputs. For each predicted mask, a lesion bounding box was computed from the foreground pixels, and five image-input conditions were defined (Table~\ref{tab:conditions}). For margin $p$, each side of the bounding box is expanded by $p$ times the box width horizontally and $p$ times the box height vertically, clipped to the image boundary. Each resulting crop is resized to $224 \times 224$ pixels. When a predicted mask is empty, the full image is used as a fallback; this occurred for 29 training, 4 validation, and 4 test images.
-
-\begin{table}[htbp]
-\centering
-\small
-\caption{Image-input conditions used for every classifier architecture.}
-\label{tab:conditions}
-\begin{tabular}{lll}
-\toprule
-Condition & Margin & Description \\
-\midrule
-\texttt{original}   & --   & Full dermoscopic image without cropping \\
-\texttt{margin\_0}  & 0\%  & Tight crop around the predicted lesion bounding box \\
-\texttt{margin\_10} & 10\% & Bounding-box crop with 10\% margin on each side \\
-\texttt{margin\_25} & 25\% & Bounding-box crop with 25\% margin on each side \\
-\texttt{margin\_50} & 50\% & Bounding-box crop with 50\% margin on each side \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Four classifier architectures were evaluated under each of the five input conditions, yielding $4 \times 5 = 20$ classification experiments (Table~\ref{tab:architectures}). DermoscopyCNN is a custom network trained from scratch. ResNet50 and EfficientNet-B0 use ImageNet-pretrained backbones with replaced binary classification heads. The fourth model, ResNet50 + SupCon, starts from an ImageNet-pretrained ResNet50 backbone and performs supervised contrastive pretraining on the training partition using two augmented views per image, a temperature of 0.10, and a 128-dimensional projection head. The projection head is then discarded, and a binary head is fine-tuned on the resulting backbone.
-
-\begin{table}[htbp]
-\centering
-\small
-\caption{Classifier architectures evaluated under each image condition.}
-\label{tab:architectures}
-\begin{tabular}{p{3.4cm}p{2.6cm}p{8.4cm}}
-\toprule
-Model & Initialisation & Description \\
-\midrule
-DermoscopyCNN & Random & Four double-convolution blocks with 32, 64, 128, and 256 channels, followed by global average pooling, dropout of 0.40, and a linear binary head. \\
-ResNet50 & ImageNet & Pretrained ResNet50; the final fully connected layer is replaced with a 2048-to-1 binary head. \\
-EfficientNet-B0 & ImageNet & Pretrained EfficientNet-B0; the classifier is replaced with a binary head. \\
-ResNet50 + SupCon & ImageNet & ResNet50 backbone pretrained with supervised contrastive learning for 40 epochs, then fine-tuned with a binary head after removing the projection head. \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Training Protocol and Evaluation}
-
-All classifiers used the same augmentation and model-selection policy. During training, horizontal and vertical flips were applied with probability 0.5, and mild brightness and contrast jitter was applied with values sampled between 0.9 and 1.1 with probability 0.5. DermoscopyCNN consumed images scaled to $[0,1]$, while the pretrained architectures used ImageNet mean and standard-deviation normalisation. The classification loss was binary cross-entropy with logits and a positive-class weight of $n_{\mathrm{neg}} / n_{\mathrm{pos}} \approx 9.37$ to counter class imbalance.
-
-The standard classifiers were trained for up to 25 epochs with a batch size of 32 and AdamW weight decay of $10^{-4}$. The learning rate was $3 \times 10^{-4}$ for DermoscopyCNN and $10^{-4}$ for the pretrained models. The SupCon pretraining stage used a learning rate of $5 \times 10^{-4}$ and 40 epochs on the training partition only. For all standard training runs, the learning rate was reduced by a factor of 0.5 after two epochs without validation-loss improvement, early stopping used a patience of five epochs, and the checkpoint with the lowest validation loss was selected. The test partition was held out and evaluated once after model selection. A fixed decision threshold of 0.5 was used to convert predicted probabilities into benign or malignant predictions.
-
-Performance was summarised using accuracy, balanced accuracy, ROC-AUC, F1 score, precision, sensitivity, and specificity. ROC-AUC is threshold-independent and measures ranking quality across all decision thresholds, while balanced accuracy is defined as
-\[
-\mathrm{BA} = \frac{1}{2}\left(\mathrm{Sensitivity} + \mathrm{Specificity}\right)
-\]
-and gives equal weight to the benign and malignant classes. The remaining metrics were computed at the fixed threshold of 0.5.
+\subsection{Metrics}
+We report ROC-AUC and balanced accuracy (BA):
+\begin{equation}
+    \mathrm{ROC\text{-}AUC} = \int \mathrm{TPR}(t)\,d\mathrm{FPR}(t).
+\end{equation}
 
 \section{Results}
-
-\textit{Draft note: the numerical classification results in this section are illustrative placeholders for the final 20-experiment evaluation and do not yet correspond to completed test-set output.}
-
-\subsection{Stage 1: Segmentation Performance}
-
-The U-Net checkpoint selected at epoch 21 achieved a validation loss of 0.2674 and a validation Dice score of 0.8551. On the held-out test partition of 1,481 images, it obtained a loss of 0.2699 and a Dice score of 0.8502 (Table~\ref{tab:seg-results}). The small difference between the best validation and test Dice scores suggests that the segmentation stage generalises consistently across the stratified split.
-
-\begin{table}[htbp]
+\begin{table}[h]
 \centering
-\small
-\caption{Stage 1 U-Net segmentation results.}
-\label{tab:seg-results}
-\begin{tabular}{lrr}
+\caption{Placeholder results.}
+\begin{tabular}{lcc}
 \toprule
-Evaluation set & Loss & Dice \\
+Model & ROC-AUC & BA \\
 \midrule
-Validation (best checkpoint) & 0.2674 & 0.8551 \\
-Test                         & 0.2699 & 0.8502 \\
+Model A & 0.000 & 0.000 \\
+Model B & 0.000 & 0.000 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Stage 2: Classification Performance}
-
-Table~\ref{tab:classification-results} reports the illustrative test-set performance of all 20 classification experiments. Several trends are visible in these placeholder values. First, DermoscopyCNN trained from scratch performs worst overall, with a best ROC-AUC of 0.903 and balanced accuracy of 0.825 at the 25\% margin. All three ImageNet-initialised models improve on this baseline, achieving best ROC-AUC values between 0.938 and 0.946.
-
-Second, the 25\% margin condition is consistently the strongest across all four architectures. For every classifier, the tight 0\% crop already improves over the uncropped image, while the 10\% and 25\% margins provide further gains. Performance then declines at the 50\% margin, suggesting that including too much surrounding skin reintroduces distracting background information. This pattern indicates that predicted-lesion localisation is useful even when the mask is imperfect, and that a moderate amount of perilesional context is beneficial.
-
-Third, ResNet50 + SupCon with a 25\% margin attains the best overall placeholder result, with an ROC-AUC of 0.946, balanced accuracy of 0.875, sensitivity of 0.839, and specificity of 0.912. The corresponding Fine-tuned ResNet50 at the same margin reaches an ROC-AUC of 0.938 and balanced accuracy of 0.866, while EfficientNet-B0 reaches 0.944 and 0.872. The difference between the best SupCon model and the other pretrained models is small, so repeated runs or confidence intervals will be needed before drawing conclusions about statistical significance.
-
-Finally, the class imbalance is reflected in the precision--recall trade-off. Sensitivities range from 0.741 to 0.839, whereas specificities range from 0.844 to 0.912, and malignant-class F1 scores remain between 0.463 and 0.630. The best model's illustrative accuracy of 0.905 is close to the benign-majority baseline of 0.903, which illustrates why balanced accuracy and ROC-AUC are more informative than accuracy alone for this task.
-
-\begin{table}[htbp]
+\begin{figure}[h]
 \centering
-\small
-\setlength{\tabcolsep}{4.5pt}
-\caption{Illustrative test-set classification results for the $4 \times 5$ experiment matrix (dummy values for draft illustration only).}
-\label{tab:classification-results}
-\begin{tabular}{llccccc}
-\toprule
-Architecture & Condition & ROC-AUC & Bal. acc. & Sens. & Spec. & F1 \\
-\midrule
-DermoscopyCNN & Original    & 0.872 & 0.793 & 0.741 & 0.844 & 0.463 \\
-DermoscopyCNN & 0\% margin  & 0.885 & 0.807 & 0.755 & 0.859 & 0.491 \\
-DermoscopyCNN & 10\% margin & 0.897 & 0.818 & 0.769 & 0.868 & 0.512 \\
-DermoscopyCNN & 25\% margin & 0.903 & 0.825 & 0.776 & 0.873 & 0.524 \\
-DermoscopyCNN & 50\% margin & 0.894 & 0.813 & 0.762 & 0.865 & 0.503 \\
-\addlinespace
-ResNet50 & Original    & 0.914 & 0.842 & 0.797 & 0.887 & 0.559 \\
-ResNet50 & 0\% margin  & 0.926 & 0.851 & 0.811 & 0.892 & 0.574 \\
-ResNet50 & 10\% margin & 0.934 & 0.862 & 0.825 & 0.898 & 0.594 \\
-ResNet50 & 25\% margin & 0.938 & 0.866 & 0.832 & 0.899 & 0.599 \\
-ResNet50 & 50\% margin & 0.931 & 0.857 & 0.818 & 0.895 & 0.585 \\
-\addlinespace
-EfficientNet-B0 & Original    & 0.921 & 0.848 & 0.804 & 0.892 & 0.571 \\
-EfficientNet-B0 & 0\% margin  & 0.932 & 0.858 & 0.818 & 0.898 & 0.591 \\
-EfficientNet-B0 & 10\% margin & 0.941 & 0.868 & 0.832 & 0.904 & 0.610 \\
-EfficientNet-B0 & 25\% margin & 0.944 & 0.872 & 0.839 & 0.904 & 0.614 \\
-EfficientNet-B0 & 50\% margin & 0.936 & 0.863 & 0.825 & 0.900 & 0.597 \\
-\addlinespace
-ResNet50 + SupCon & Original    & 0.918 & 0.845 & 0.804 & 0.885 & 0.558 \\
-ResNet50 + SupCon & 0\% margin  & 0.930 & 0.855 & 0.818 & 0.891 & 0.576 \\
-ResNet50 + SupCon & 10\% margin & 0.939 & 0.865 & 0.832 & 0.898 & 0.598 \\
-ResNet50 + SupCon & 25\% margin & 0.946 & 0.875 & 0.839 & 0.912 & 0.630 \\
-ResNet50 + SupCon & 50\% margin & 0.941 & 0.863 & 0.825 & 0.900 & 0.597 \\
-\bottomrule
-\end{tabular}
-\end{table}
+\fbox{\parbox{0.7\linewidth}{\centering Placeholder figure}}
+\caption{Placeholder caption.}
+\end{figure}
 
-The four test images with empty predicted masks fall back to the full image and may contribute disproportionately to false negatives; a detailed error analysis, including lesion size, contrast, and segmentation quality, is left for the final evaluation. Overall, the placeholder results suggest that segmentation-guided cropping with a 25\% margin is a promising input strategy, and that ImageNet initialisation and supervised contrastive pretraining offer modest gains over training a custom classifier from scratch.
+\section{Conclusion}
+Placeholder conclusion text.
 
 \end{document}
