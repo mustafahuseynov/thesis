@@ -1,0 +1,22 @@
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Dataset and Preprocessing}
+\label{sec:methods-dataset}
+The choice of dataset was made based on several parameters, including proper size of dataset, availability of high quality images, consistent annotations such as benign/malignant and most important - availability of at least one ground-truth segmentation mask for each image. The last property was tricky to satisfy, since most datasets have incosistent segmentation masks or no segmentation masks at all. After search in archive of the international skin imaging collaboration (ISIC https://www.isic-archive.com/) I have found dataset that satisfies all of above mentioned properties. Our choice was set on IMA++ dataset (https://api.isic-archive.com/collections/482/  and  https://zenodo.org/records/14201693). In case if image has multiple segmentation masks from different annotators, we choose the STAPLE consensus mask (Simultaneous Truth and Performance Level Estimation) (https://pmc.ncbi.nlm.nih.gov/articles/PMC1283110/), which combines individual masks into a single ground truth. I have decided to choose STAPLE over MV (Majority Voting) because STAPLE estimates and accounts for each annotator's reliability, making consensus mask more robust to individual annotator bias than unweighted majority voting. The dataset contains 14,803 images with benign/malignant labels, and was stratified into train (80 percent), validation (10 percent) and test (10 percent) sets. Each proportion has the identical benign/malignant ratio (~90.36 percent/9.64 percent).
+
+\subsection{Segmentation Model}
+\label{sec:methods-segmentation}
+
+\subsection{Classification Stage}
+\label{sec:methods-classification}
+
+\subsection{Training Protocol}
+\label{sec:methods-training}
+
+\subsection{Evaluation Metrics}
+\label{sec:methods-metrics}
+We report ROC-AUC and balanced accuracy (BA):
+\begin{equation}
+    \mathrm{ROC\text{-}AUC} = \int \mathrm{TPR}(t)\,d\mathrm{FPR}(t).
+\end{equation}
