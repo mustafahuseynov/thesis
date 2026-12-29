@@ -2,6 +2,9 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{amsmath}
+\usepackage[backend=biber, style=numeric, sorting=none, maxcitenames=2]{biblatex}
+\addbibresource{references.bib}
+\AtBeginBibliography{\raggedright}
 
 \title{Impact of Lesion Segmentation on CNN-Based Melanoma Classification Using Dermoscopic Images}
 \author{Mustafa Huseynov}
@@ -41,5 +44,7 @@ Model B & 0.000 & 0.000 \\
 
 \section{Conclusion}
 Placeholder conclusion text.
+
+\printbibliography
 
 \end{document}
